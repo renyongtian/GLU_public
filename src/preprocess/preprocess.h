@@ -13,8 +13,9 @@ extern "C" {
 #endif
 
 int preprocess( \
-	IN__ char *matrixName, \
     IN__ SNicsLU *nicslu,\
+	unsigned int n, \
+	unsigned int nnz, \
 	OUT__ double **ax, \
 	OUT__ unsigned int **ai, \
 	OUT__ unsigned int **ap, \

@@ -18,39 +18,6 @@ int my_DumpA(SNicsLU *nicslu, double **ax, unsigned int **ai, unsigned int **ap)
         return -1;
     }
 
-    if (*ax != NULL)
-    {
-        free(*ax);
-        *ax = NULL;
-    }
-    if (*ai != NULL)
-    {
-        free(*ai);
-        *ai = NULL;
-    }
-    if (*ap != NULL)
-    {
-        free(*ap);
-        *ap = NULL;
-    }
-
-    // printf("row_perm: ");
-    // for(uint__t i=0; i<nicslu->n; ++i){
-    //     printf("%d ", nicslu->row_perm[i]);
-    // }
-    // printf("\nrow_perm_inv: ");
-    // for(uint__t i=0; i<nicslu->n; ++i){
-    //     printf("%d ", nicslu->row_perm_inv[i]);
-    // }
-    // printf("\ncol_perm: ");
-    // for(uint__t i=0; i<nicslu->n; ++i){
-    //     printf("%d ", nicslu->col_perm[i]);
-    // }
-    // printf("\ncol_perm_inv: ");
-    // for(uint__t i=0; i<nicslu->n; ++i){
-    //     printf("%d ", nicslu->col_perm_inv[i]);
-    // }
-    // printf("\n");
     n = nicslu->n;
     nnz = nicslu->nnz;
     ax0 = nicslu->ax;
@@ -70,9 +37,6 @@ int my_DumpA(SNicsLU *nicslu, double **ax, unsigned int **ai, unsigned int **ap)
     *ax = (double *)malloc(sizeof(double)*nnz);
     *ai = (unsigned int *)malloc(sizeof(unsigned int)*nnz);
     *ap = (unsigned int *)malloc(sizeof(unsigned int)*(n+1));
-    // *ax = (real__t *)malloc(sizeof(real__t)*nnz);
-    // *ai = (uint__t *)malloc(sizeof(uint__t)*nnz);
-    // *ap = (uint__t *)malloc(sizeof(uint__t)*(n+1));
 
     if (NULL == *ax || NULL == *ai || NULL == *ap)
     {
@@ -116,59 +80,41 @@ FAIL:
     return -2;
 }
 
-int preprocess(char *matrixName, SNicsLU *nicslu, double **ax, unsigned int **ai, unsigned int **ap, \
+int preprocess(SNicsLU *nicslu, unsigned int n, unsigned int nnz, double **ax, unsigned int **ai, unsigned int **ap, \
                double **ax_backup, unsigned int **ai_backup, unsigned int **ap_backup)
 {
     int ret;
-    uint__t *n, *nnz;
-
     // nicslu = (SNicsLU *)malloc(sizeof(SNicsLU));
     NicsLU_Initialize(nicslu);
 
-    n = (uint__t *)malloc(sizeof(uint__t));
-    nnz = (uint__t *)malloc(sizeof(uint__t));
-
-    printf("Reading matrix...\n");
-
-    ret = NicsLU_ReadTripletRowToSparse(matrixName, n, nnz, ax, ai, ap);
-    if (ret == NICSLU_MATRIX_INVALID)
-    {    
-        printf("Read invalid matrix\n");
-        goto EXIT;
-    }
-    else if (ret == NICSLU_FILE_CANNOT_OPEN) 
-    {    
-        printf("File cannot open\n");
-        goto EXIT;
-    }
-    else if (ret != NICS_OK) 
-    {    
-        printf("Open file error\n");
-        goto EXIT;
-    }
-
     // 备份原始数据（深拷贝）
-    *ax_backup = (double *)malloc((*nnz) * sizeof(double));
-    *ai_backup = (unsigned int *)malloc((*nnz) * sizeof(unsigned int));
-    *ap_backup = (unsigned int *)malloc((*n + 1) * sizeof(unsigned int));
+    *ax_backup = (double *)malloc((nnz) * sizeof(double));
+    *ai_backup = (unsigned int *)malloc((nnz) * sizeof(unsigned int));
+    *ap_backup = (unsigned int *)malloc((n + 1) * sizeof(unsigned int));
     
-    memcpy(*ax_backup, *ax, *nnz * sizeof(double));
-    memcpy(*ai_backup, *ai, *nnz * sizeof(unsigned int));
-    memcpy(*ap_backup, *ap, (*n + 1) * sizeof(unsigned int));
+    memcpy(*ax_backup, *ax, nnz * sizeof(double));
+    memcpy(*ai_backup, *ai, nnz * sizeof(unsigned int));
+    memcpy(*ap_backup, *ap, (n + 1) * sizeof(unsigned int));
 
-    NicsLU_CreateMatrix(nicslu, *n, *nnz, *ax, *ai, *ap);
+    ret = NicsLU_CreateMatrix(nicslu, n, nnz, *ax, *ai, *ap);
+    if (ret != NICS_OK)
+    {
+        printf("GLU create matrix error: %d\n", ret);
+        goto EXIT;
+    }
     nicslu->cfgi[0] = 1;
     nicslu->cfgf[1] = 0;
 
     printf("Preprocessing matrix...\n");
 
-    // for(uint__t i=0; i < nicslu->nnz; ++i){
-    //     printf("%lf ", nicslu->ax[i]);
-    // }
-    // printf("\n");
-    NicsLU_Analyze(nicslu);
-    printf("Preprocessing time: %f ms\n", nicslu->stat[0] * 1000);
+    ret = NicsLU_Analyze(nicslu);
+    if (ret != NICS_OK)
+    {
+        printf("GLU analysis error: %d\n", ret);
+        goto EXIT;
+    }
 
+    printf("Preprocessing time: %f ms\n", nicslu->stat[0] * 1000);
     my_DumpA(nicslu, ax, ai, ap);
     //rp = nicslu->col_perm;
     //cp = nicslu->row_perm_inv;
