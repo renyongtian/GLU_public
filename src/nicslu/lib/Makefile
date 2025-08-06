@@ -1,5 +1,6 @@
 include ../make.inc
 MAKELIB = $(AR)
+CFLAGS += -fPIC
 COMPILE = $(CC) $(CFLAGS)
 
 OBJS = nicslu_aegraph.o \
